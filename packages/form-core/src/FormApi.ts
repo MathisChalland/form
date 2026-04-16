@@ -2120,31 +2120,9 @@ export class FormApi<
     }
 
     await this.validateAllFields('submit')
-
-    if (!this.state.isFieldsValid) {
-      done()
-
-      this.options.onSubmitInvalid?.({
-        value: this.state.values,
-        formApi: this,
-        meta: submitMetaArg,
-      })
-
-      formEventClient.emit('form-submission', {
-        id: this._formId,
-        submissionAttempt: this.state.submissionAttempts,
-        successful: false,
-        stage: 'validateAllFields',
-        errors: (Object.values(this.state.fieldMeta) as AnyFieldMeta[])
-          .map((meta: AnyFieldMeta) => meta.errors)
-          .flat(),
-      })
-      return
-    }
-
+    const fieldsValidAfterFieldValidation = this.state.isFieldsValid
     await this.validate('submit')
 
-    // Fields are invalid, do not submit
     if (!this.state.isValid) {
       done()
 
@@ -2158,8 +2136,15 @@ export class FormApi<
         id: this._formId,
         submissionAttempt: this.state.submissionAttempts,
         successful: false,
-        stage: 'validate',
-        errors: this.state.errors,
+        stage: !fieldsValidAfterFieldValidation
+          ? 'validateAllFields'
+          : 'validate',
+        errors: [
+          ...this.state.errors,
+          ...(Object.values(this.state.fieldMeta) as AnyFieldMeta[]).flatMap(
+            (meta) => meta.errors,
+          ),
+        ],
       })
 
       return
